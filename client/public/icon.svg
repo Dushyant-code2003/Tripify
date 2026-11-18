@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="tripify-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="50%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#7c3aed" />
+    </linearGradient>
+  </defs>
+  <!-- Background with rounded corners -->
+  <rect width="32" height="32" rx="8" fill="url(#tripify-grad)" />
+  <!-- Stylized Bold T -->
+  <path d="M 7 8 H 25 C 25.55 8 26 8.45 26 9 V 12 C 26 12.55 25.55 13 25 13 H 18 V 25 C 18 25.55 17.55 26 17 26 H 15 C 14.45 26 14 25.55 14 25 V 13 H 7 C 6.45 13 6 12.55 6 12 V 9 C 6 8.45 6.45 8 7 8 Z" fill="#ffffff" />
+  <!-- AI Sparkle accent -->
+  <circle cx="24.5" cy="7.5" r="2" fill="#facc15" />
+</svg>

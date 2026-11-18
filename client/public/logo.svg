@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="tripify-grad-large" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="50%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#7c3aed" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#tripify-grad-large)" />
+  <path d="M 14 16 H 50 C 51.1 16 52 16.9 52 18 V 24 C 52 25.1 51.1 26 50 26 H 36 V 50 C 36 51.1 35.1 52 34 52 H 30 C 28.9 52 28 51.1 28 50 V 26 H 14 C 12.9 26 12 25.1 12 24 V 18 C 12 16.9 12.9 16 14 16 Z" fill="#ffffff" />
+  <circle cx="49" cy="15" r="4" fill="#facc15" />
+</svg>
