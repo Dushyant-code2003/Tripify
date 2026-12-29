@@ -7,7 +7,7 @@ Planning a multi-day trip is fragmented across flight sites, hotel listings, res
 
 ## 2. Tech Stack & Infrastructure
 
-- **Frontend:** Next.js `15.3.3` (React `19`, TypeScript, Tailwind CSS `4`, Radix UI, Lucide React, React Hook Form, Zod, `react-markdown`, `remark-gfm`, `remark-breaks`, `pnpm`)
+- **Frontend:** Next.js `15.3.9` (React `19`, TypeScript, Tailwind CSS `4`, Radix UI, Lucide React, React Hook Form, Zod, `react-markdown`, `remark-gfm`, `remark-breaks`, `pnpm`)
 - **Authentication:** Better Auth (email/password) protecting `/plan` via Next.js middleware
 - **Backend:** FastAPI (Python `3.10+`, Agno `>=2.3.24`, Pydantic v2, async SQLAlchemy + `asyncpg`, Loguru)
 - **Database & ORM:** PostgreSQL shared by Prisma ORM (frontend) and SQLAlchemy/`asyncpg` (backend)

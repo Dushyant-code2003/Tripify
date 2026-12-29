@@ -43,7 +43,7 @@ Tripify is a full-stack multi-agent travel planning web application. Describe yo
 ## 🛠️ Tech Stack
 
 ### Frontend (`client/`)
-- **Framework:** Next.js `15.3.3` (App Router, Turbopack), React `19`, TypeScript `5`
+- **Framework:** Next.js `15.3.9` (App Router, Turbopack), React `19`, TypeScript `5`
 - **Styling & UI:** Tailwind CSS `4`, Radix UI primitives, Lucide React icons, `DM_Sans` (`next/font/google`), `sonner` toasts
 - **Forms & Validation:** React Hook Form, Zod, `react-day-picker`, `date-fns`
 - **Rendering:** `react-markdown`, `remark-gfm`, `remark-breaks`
