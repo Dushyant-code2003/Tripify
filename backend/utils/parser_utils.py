@@ -262,7 +262,9 @@ def parse_days_from_markdown(itinerary_text: str) -> List[Dict[str, Any]]:
                 evening = "\n\n".join(bullets[t2:])
 
         def tidy(s: str) -> str:
-            return re.sub(r"<br\s*/?>", " • ", s, flags=re.IGNORECASE).strip()
+            out = re.sub(r"<br\s*/?>", " • ", s, flags=re.IGNORECASE)
+            out = re.sub(r"^\s*\*\*\s*:?\s*", "", out)
+            return out.strip()
 
         days.append({
             "day": day_num,

@@ -25,6 +25,12 @@ from agents.flight import flight_search_agent
 from agents.hotel import hotel_search_agent
 from agents.food import dining_agent
 from agents.budget import budget_agent
+from tools.google_flight import fetch_live_google_flights
+from tools.places_lookup import (
+    geocode_destination,
+    fetch_verified_hotels,
+    fetch_verified_restaurants,
+)
 
 
 def travel_request_to_markdown(data: TravelPlanRequest) -> str:
@@ -144,7 +150,9 @@ def clean_agent_output(text: str) -> str:
         cleaned = nxt
     cleaned = re.sub(r"^(?:https?://[^\s*#]+)+(?=\*\*|#|[A-Z])", "", cleaned, flags=re.IGNORECASE).lstrip()
     cleaned = re.sub(r"<br\s*/?>", " • ", cleaned, flags=re.IGNORECASE)
-    return cleaned
+    # Remove stray lone '**' or '>**' lines
+    cleaned = re.sub(r"(?m)^\s*>?\s*\*\*\s*$", "", cleaned)
+    return cleaned.strip()
 
 
 def extract_content(agent_response) -> str:
@@ -256,25 +264,83 @@ async def generate_travel_plan(request: TravelPlanAgentRequest) -> str:
         ---
 """
 
+        # ── Pre-fetch REAL verified live data in Python (zero LLM hallucination) ──
+        dest_name = request.travel_plan.destination
+        origin_name = request.travel_plan.starting_location
+        start_date_raw = request.travel_plan.travel_dates.start or ""
+        end_date_raw = request.travel_plan.travel_dates.end or ""
+
+        verified_flights, flights_booking_url = fetch_live_google_flights(
+            departure=origin_name,
+            destination=dest_name,
+            date=start_date_raw,
+            trip="one-way",
+            adults=request.travel_plan.adults,
+            children=request.travel_plan.children,
+            cabin_class="economy",
+            limit=5,
+        )
+        geo = geocode_destination(dest_name)
+        viewbox = geo[1] if geo else None
+        verified_hotels, kayak_hotels_url = fetch_verified_hotels(
+            destination=dest_name,
+            check_in=start_date_raw,
+            check_out=end_date_raw,
+            adults=request.travel_plan.adults,
+            children=request.travel_plan.children,
+            rooms=request.travel_plan.rooms,
+            limit=5,
+            viewbox=viewbox,
+        )
+        verified_restaurants = fetch_verified_restaurants(
+            destination=dest_name,
+            limit=5,
+            viewbox=viewbox,
+        )
+        logger.info(
+            f"Pre-fetched verified data: flights={len(verified_flights)}, hotels={len(verified_hotels)}, restaurants={len(verified_restaurants)}"
+        )
+
         # Update status for AI team generation
         await update_trip_plan_status(
             trip_plan_id=trip_plan_id,
             status="processing",
             current_step="Searching for the best flights",
         )
-        # Flight Search
-        flight_text = await safe_agent_run(
-            flight_search_agent,
-            f"""
-            Please find flights according to the user's travel request:
+        # Flight Search — grounded strictly in live Google Flights results
+        if verified_flights:
+            flight_data_md = json.dumps(verified_flights, indent=2, ensure_ascii=False)
+            flight_prompt = f"""
+            Summarize and compare ONLY these VERIFIED LIVE Google Flights results for the user's travel request:
             {travel_request_md}
 
-            If user has not specified the exact flight date, please consider it by yourself based on the user's travel request.
+            VERIFIED LIVE FLIGHTS (Google Flights):
+            {flight_data_md}
 
-            Provide a very detailed research about the flights, its price, duration, and other relevant information that user might be interested in.
+            Direct Google Flights link: {flights_booking_url}
 
-            Give top 5 flights.
-            """,
+            STRICT RULES:
+            - ONLY discuss the airlines, routes, times, durations, stops, and prices shown in VERIFIED LIVE FLIGHTS above.
+            - NEVER invent flight numbers, prices, times, or airlines (do NOT mention defunct airlines such as GoAir / Go First).
+            - Present a clean Markdown comparison table and practical booking tips.
+            - Note clearly that the quoted prices are live total fares for all travelers in the request.
+            """
+        else:
+            flight_prompt = f"""
+            Live Google Flights data was unavailable for this route/date.
+            Travel request:
+            {travel_request_md}
+
+            Direct Google Flights search link: {flights_booking_url}
+
+            STRICT RULES:
+            - State honestly that live flight fares could not be retrieved automatically.
+            - Do NOT invent specific flight numbers, prices, departure/arrival times, or mention defunct airlines (e.g., GoAir / Go First).
+            - Give general guidance on checking live fares at {flights_booking_url}.
+            """
+        flight_text = await safe_agent_run(
+            flight_search_agent,
+            flight_prompt,
             agent_name="Flight Search Assistant"
         )
         logger.info(f"Flight search response: {flight_text[:300]}...")
@@ -292,19 +358,38 @@ async def generate_travel_plan(request: TravelPlanAgentRequest) -> str:
             status="processing",
             current_step="Searching for the best hotels",
         )
-        # Hotel Search
-        hotel_text = await safe_agent_run(
-            hotel_search_agent,
-            f"""
-            Please find hotels according to the user's travel request:
+        # Hotel Search — grounded strictly in verified OpenStreetMap listings
+        if verified_hotels:
+            hotel_data_md = json.dumps(verified_hotels, indent=2, ensure_ascii=False)
+            hotel_prompt = f"""
+            Present and recommend ONLY the VERIFIED REAL HOTELS below (sourced from OpenStreetMap) for the user's travel request:
             {travel_request_md}
 
-            If user has not specified the exact hotel dates, please consider it by yourself based on the user's travel request.
+            VERIFIED HOTELS (OpenStreetMap):
+            {hotel_data_md}
 
-            Provide a very detailed research about the hotels, its price, amenities, and other relevant information that user might be interested in.
+            Live Kayak hotel search link for exact nightly prices & ratings: {kayak_hotels_url}
 
-            Give top 5 hotels.
-            """,
+            STRICT RULES:
+            - ONLY list the hotels provided above with their EXACT names, addresses, and URLs.
+            - NEVER invent fake hotel names, fake addresses, fake URLs, fake star ratings, or made-up nightly prices.
+            - Clearly advise travelers to check live rates/availability on Kayak: {kayak_hotels_url}.
+            """
+        else:
+            hotel_prompt = f"""
+            No verified hotel records were returned automatically for {dest_name}.
+            Travel request:
+            {travel_request_md}
+
+            Live Kayak hotel search link: {kayak_hotels_url}
+
+            STRICT RULES:
+            - Do NOT invent specific addresses, ratings, prices, or booking URLs.
+            - Suggest suitable neighborhoods in {dest_name} and link directly to {kayak_hotels_url}.
+            """
+        hotel_text = await safe_agent_run(
+            hotel_search_agent,
+            hotel_prompt,
             agent_name="Hotel Search Assistant"
         )
         last_response_content += f"""
@@ -322,19 +407,33 @@ async def generate_travel_plan(request: TravelPlanAgentRequest) -> str:
             status="processing",
             current_step="Searching for the best restaurants",
         )
-        # Restaurant Search
-        rest_text = await safe_agent_run(
-            dining_agent,
-            f"""
-            Please find restaurants according to the user's travel request:
+        # Restaurant Search — grounded strictly in verified OpenStreetMap listings
+        if verified_restaurants:
+            rest_data_md = json.dumps(verified_restaurants, indent=2, ensure_ascii=False)
+            rest_prompt = f"""
+            Present and guide the traveler through ONLY these VERIFIED REAL RESTAURANTS/CAFES (sourced from OpenStreetMap):
             {travel_request_md}
 
-            If user has not specified the exact restaurant dates, please consider it by yourself based on the user's travel request.
+            VERIFIED RESTAURANTS (OpenStreetMap):
+            {rest_data_md}
 
-            Provide a very detailed research about the restaurants, its price, menu, and other relevant information that user might be interested in.
+            STRICT RULES:
+            - ONLY recommend restaurants/cafes from the verified list above using their EXACT names, addresses, and URLs.
+            - NEVER swap neighborhoods, fabricate addresses, invent prices, or invent fake URLs.
+            - Add helpful regional cuisine notes and dining tips clearly separated from the verified venue facts.
+            """
+        else:
+            rest_prompt = f"""
+            No verified restaurant records were returned automatically for {dest_name}.
+            Travel request:
+            {travel_request_md}
 
-            Give top 5 restaurants.
-            """,
+            STRICT RULES:
+            - Focus on regional dishes, food markets, and dining etiquette without inventing fake addresses or URLs.
+            """
+        rest_text = await safe_agent_run(
+            dining_agent,
+            rest_prompt,
             agent_name="Culinary & Dining Guide"
         )
         last_response_content += f"""
@@ -434,9 +533,20 @@ async def generate_travel_plan(request: TravelPlanAgentRequest) -> str:
                 for k in ["hotels", "flights", "day_by_day_plan", "restaurants", "attractions", "tips", "budget_insights"]:
                     if not parsed_data.get(k):
                         parsed_data[k] = fallback_data.get(k, [])
-                        
+
+            # ALWAYS prefer Python-verified live records over any LLM-generated/parsed entries
+            parsed_data["flights"] = verified_flights
+            if verified_hotels:
+                parsed_data["hotels"] = verified_hotels
+            if verified_restaurants:
+                parsed_data["restaurants"] = verified_restaurants
+
             json_response_output = json.dumps(parsed_data, indent=2)
-            logger.info(f"Final Enriched Structured Response: flights={len(parsed_data.get('flights', []))}, hotels={len(parsed_data.get('hotels', []))}, days={len(parsed_data.get('day_by_day_plan', []))}")
+            logger.info(
+                f"Final Verified Structured Response: flights={len(parsed_data.get('flights', []))}, "
+                f"hotels={len(parsed_data.get('hotels', []))}, restaurants={len(parsed_data.get('restaurants', []))}, "
+                f"days={len(parsed_data.get('day_by_day_plan', []))}"
+            )
         except Exception as enrich_err:
             logger.error(f"Error enriching structured response with markdown parser: {enrich_err}")
 

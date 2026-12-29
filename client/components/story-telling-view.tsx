@@ -646,7 +646,7 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
 
                   <CardContent className="pt-4 space-y-4 flex-1">
                     <div className="p-2.5 rounded-xl bg-primary/5 border border-primary/10 flex justify-between items-center">
-                      <span className="text-xs text-muted-foreground font-medium">Nightly Rate</span>
+                      <span className="text-xs text-muted-foreground font-medium">Rate / Availability</span>
                       <span className="text-sm font-bold text-primary">{hotel.price}</span>
                     </div>
 
