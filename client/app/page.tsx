@@ -2,30 +2,21 @@
 
 import React, { useState } from "react";
 import {
-  MapPin,
   Compass,
   Plane,
-  Calendar,
   Sparkles,
   BookOpen,
   ArrowRight,
   Luggage,
-  Volume2,
-  CheckCircle2,
   Clock,
-  Layers,
-  Award,
   ShieldCheck,
   TrendingDown,
   Utensils,
   Home as HomeIcon,
-  Sunrise,
-  Sunset,
   ChevronRight,
-  Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import Link from "next/link";

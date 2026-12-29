@@ -55,7 +55,6 @@ import {
   Star,
   ChevronRight,
   ChevronLeft,
-  Luggage,
   Sparkles,
   BookOpen,
   Edit3,

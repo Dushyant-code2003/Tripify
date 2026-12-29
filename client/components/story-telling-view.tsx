@@ -7,19 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   CalendarDays,
-  Clock,
   Compass,
   DollarSign,
   Globe,
-  Heart,
   Home,
-  Info,
   Landmark,
   Lightbulb,
   MapPin,
-  Moon,
-  Navigation,
-  Paperclip,
   Plane,
   Receipt,
   Share2,
@@ -613,7 +607,7 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
               <div>
                 <span className="text-xs font-bold text-primary tracking-widest uppercase">Sanctuaries</span>
                 <h2 className="text-2xl sm:text-3xl font-bold flex items-center gap-2.5 mt-0.5">
-                  <Home className="w-6 h-6 text-primary" /> Where You'll Rest & Rejuvenate
+                  <Home className="w-6 h-6 text-primary" /> Where You&apos;ll Rest &amp; Rejuvenate
                 </h2>
               </div>
               <Badge variant="secondary" className="px-3 py-1 font-medium text-xs">

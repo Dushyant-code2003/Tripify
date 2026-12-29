@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   CalendarDays,
@@ -291,7 +290,7 @@ export default function TripDetailsPage() {
               parsedOutput.itinerary_agent_response || "";
 
             if (parsedOutput.itinerary) {
-              let rawItin: any = {};
+              let rawItin: Partial<Itinerary> = {};
               try {
                 rawItin = typeof parsedOutput.itinerary === "string"
                   ? (parsedOutput.itinerary === "{}" ? {} : JSON.parse(parsedOutput.itinerary))
