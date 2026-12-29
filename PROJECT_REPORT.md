@@ -53,6 +53,5 @@ Defined in `client/prisma/schema.prisma`:
 ---
 
 ## 7. Known Gaps & Deployment Notes
-- `backend/Dockerfile` currently references older paths (`server:app`, `routers/`) rather than `api.app:app` and `router/`.
 - `POST /api/plan/submit` stores `userId: null`, and `GET /api/plans` lists all stored plans without per-user filtering.
 - Without `FIRECRAWL_API_KEY`, scraping JS-rendered Kayak pages falls back to basic HTTP requests, so hotel results rely on agent synthesis and generated Kayak links.

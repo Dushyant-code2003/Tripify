@@ -7,7 +7,9 @@ and context managers for proper resource management.
 """
 
 import os
-from typing import Any, AsyncGenerator, Dict, Optional
+import ssl
+from typing import Any, AsyncGenerator, Dict, Optional, Tuple
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
@@ -22,11 +24,41 @@ from sqlalchemy.ext.asyncio import (
 )
 from loguru import logger
 
+
+def get_database_url_and_connect_args() -> Tuple[str, Dict[str, Any]]:
+    """Normalize DATABASE_URL for SQLAlchemy + asyncpg (including Neon SSL URLs)."""
+    raw_url = os.getenv("DATABASE_URL", "postgresql://postgres:admin123@localhost:5432/Tripify")
+    if raw_url.startswith("postgres://"):
+        raw_url = raw_url.replace("postgres://", "postgresql+asyncpg://", 1)
+    elif raw_url.startswith("postgresql://"):
+        raw_url = raw_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+    parsed = urlparse(raw_url)
+    query_params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+
+    connect_args: Dict[str, Any] = {}
+    sslmode = query_params.pop("sslmode", "").lower()
+    query_params.pop("channel_binding", None)
+
+    if sslmode in {"require", "verify-ca", "verify-full"}:
+        if sslmode == "require":
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            connect_args["ssl"] = ctx
+        else:
+            connect_args["ssl"] = True
+    elif sslmode == "disable":
+        connect_args["ssl"] = False
+
+    cleaned_url = urlunparse(parsed._replace(query=urlencode(query_params)))
+    return cleaned_url, connect_args
+
+
 def get_database_url() -> str:
-    db_url = os.getenv("DATABASE_URL", "postgresql://postgres:admin123@localhost:5432/Tripify")
-    if db_url.startswith("postgresql://"):
-        db_url = db_url.replace("postgresql://", "postgresql+asyncpg://")
-    return db_url
+    url, _ = get_database_url_and_connect_args()
+    return url
+
 
 # Global engine and session factory
 _engine: Optional[AsyncEngine] = None
@@ -34,12 +66,7 @@ _session_factory: Optional[async_sessionmaker[AsyncSession]] = None
 
 
 async def initialize_db_pool(pool_size: int = 10, max_overflow: int = 20) -> None:
-    """Initialize the SQLAlchemy engine and session factory.
-
-    Args:
-        pool_size: Pool size for the connection pool
-        max_overflow: Maximum number of connections that can be created beyond the pool size
-    """
+    """Initialize the SQLAlchemy engine and session factory."""
     global _engine, _session_factory
     if _engine is not None:
         return
@@ -47,13 +74,14 @@ async def initialize_db_pool(pool_size: int = 10, max_overflow: int = 20) -> Non
     logger.info("Initializing SQLAlchemy engine and session factory")
 
     try:
+        db_url, connect_args = get_database_url_and_connect_args()
         _engine = create_async_engine(
-            get_database_url(),
-            echo=False,  # Set to True for SQL query logging
-
+            db_url,
+            echo=False,
             pool_size=pool_size,
             max_overflow=max_overflow,
-            pool_pre_ping=True,  # Verify connections before using them
+            pool_pre_ping=True,
+            connect_args=connect_args,
         )
 
         _session_factory = async_sessionmaker(
@@ -71,28 +99,20 @@ async def initialize_db_pool(pool_size: int = 10, max_overflow: int = 20) -> Non
         logger.error(f"Failed to initialize SQLAlchemy engine and session factory: {e}")
         raise
 
+
 async def close_db_pool() -> None:
     """Close the SQLAlchemy engine and connection pool."""
-    global _engine
+    global _engine, _session_factory
     if _engine is not None:
         logger.info("Closing SQLAlchemy engine and connection pool")
         await _engine.dispose()
         _engine = None
+        _session_factory = None
+
 
 @asynccontextmanager
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
-    """Get a SQLAlchemy session for database operations.
-
-    Returns:
-        AsyncSession: SQLAlchemy async session
-
-    Example:
-        ```python
-        async with get_db_session() as session:
-            result = await session.execute(text("SELECT * FROM users"))
-            users = result.fetchall()
-        ```
-    """
+    """Get a SQLAlchemy session for database operations."""
     if _session_factory is None:
         await initialize_db_pool()
 
@@ -104,31 +124,15 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
             logger.error(f"Database session operation failed: {e}")
             raise
 
+
 async def execute_query(query: str, params: Optional[Dict[str, Any]] = None) -> list:
-    """Execute a database query and return results.
-
-    Args:
-        query: SQL query to execute (raw SQL)
-        params: Query parameters (for parameterized queries)
-
-    Returns:
-        list: Query results
-
-    Example:
-        ```python
-        results = await execute_query(
-            "SELECT * FROM users WHERE email = :email",
-            {"email": "user@example.com"}
-        )
-        ```
-    """
+    """Execute a database query and return results."""
     async with get_db_session() as session:
         try:
             result = await session.execute(text(query), params or {})
             try:
                 return result.fetchall()
             except Exception:
-                # No results to fetch
                 return []
         except Exception as e:
             logger.error(f"Failed to execute query: {e}")

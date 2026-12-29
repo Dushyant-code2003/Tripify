@@ -199,12 +199,11 @@ Open `http://localhost:3000`.
 
 To deploy Tripify live:
 1. **Database:** Provision a hosted PostgreSQL database (e.g., [Neon](https://neon.tech/) or Supabase) and push the schema with `pnpm prisma db push`.
-2. **Backend:** Deploy `backend/` to a Python host (e.g., Render, Railway, or Fly.io) running:
+2. **Backend:** Deploy `backend/` to [Render](https://render.com/) (a [`render.yaml`](./render.yaml) Blueprint is included), Railway, or any Docker host using `backend/Dockerfile`:
    ```bash
    uvicorn api.app:app --host 0.0.0.0 --port $PORT
    ```
    Set `DATABASE_URL`, `LLM_PROVIDER`, your LLM API key/model ID, and optional `EXA_API_KEY` / `FIRECRAWL_API_KEY`.
-   *(Note: `backend/Dockerfile` currently references older module paths like `server:app` and `routers/`, so use the `uvicorn api.app:app` start command until the Dockerfile is updated.)*
 3. **Frontend:** Deploy `client/` to [Vercel](https://vercel.com/) with root directory `client` and set:
    - `NEXT_PUBLIC_BASE_URL` → your deployed frontend URL
    - `BACKEND_API_URL` → your deployed backend URL

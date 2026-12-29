@@ -13,14 +13,14 @@ router = APIRouter(prefix="/api/plan", tags=["Travel Plan"])
 @router.post(
     "/trigger",
     response_model=TravelPlanResponse,
-    summary="Trigger Trip Craft Agent",
+    summary="Trigger Tripify Agent",
     description="Triggers the travel plan agent with the provided travel details",
 )
 async def trigger_trip_craft_agent(
     request: TravelPlanAgentRequest,
 ) -> TravelPlanResponse:
     """
-    Trigger the trip craft agent to create a personalized travel itinerary.
+    Trigger the Tripify agent pipeline to create a personalized travel itinerary.
 
     Args:
         request: Travel plan request containing trip details and plan ID

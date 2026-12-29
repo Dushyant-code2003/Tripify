@@ -1,12 +1,14 @@
-import { createAuthClient } from "better-auth/react"
+import { createAuthClient } from "better-auth/react";
 
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_BASE_URL || "",
+  baseURL:
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    (typeof window !== "undefined" ? window.location.origin : ""),
   redirects: {
     afterSignIn: "/plan",
-    afterSignOut: "/auth"
+    afterSignOut: "/auth",
   },
   fetchOptions: {
-    credentials: "include"
-  }
-})
+    credentials: "include",
+  },
+});
