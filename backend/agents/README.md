@@ -1,108 +1,53 @@
-# Tripify AI - Agent Architecture
+# Tripify — Agent Architecture
 
-Tripify AI uses a sophisticated multi-agent system powered by Agno to create personalized travel experiences. This document explains the different agents and their roles in the system.
+Tripify uses a multi-agent system powered by [Agno](https://github.com/agno-agi/agno) to generate personalized travel plans. This document reflects the actual implementation in `backend/agents/`, `backend/tools/`, and `backend/services/plan_service.py`.
 
-## Team Structure
+## Orchestration Flow
 
-The system is orchestrated by the "Tripify AI Team", which coordinates multiple specialized agents to create comprehensive travel plans. The team operates in a coordinated mode, ensuring all aspects of travel planning are handled efficiently.
+While `backend/agents/team.py` also defines a coordinated Agno `Team` (`trip_planning_team`), the active pipeline executed by `POST /api/plan/trigger` in `backend/services/plan_service.py` runs **6 specialized agents sequentially** via `safe_agent_run` (with retries and short breathing delays between calls to handle API rate limits):
 
-### Core Team Members
+1. **Destination Explorer** (`agents/destination.py`)
+   - Researches mainstream attractions, popular spots, districts, common activities, and general visitor tips.
+   - Tools: Optional `ExaTools(num_results=10)` when `EXA_API_KEY` is configured.
 
-1. **Destination Explorer**
-   - Primary role: Researches and recommends tourist attractions and experiences
-   - Tools: ExaTools for deep web research
-   - Focus areas:
-     - Famous landmarks and monuments
-     - Popular tourist spots
-     - Museums and cultural sites
-     - Shopping areas
-     - Family-friendly activities
-   - Provides structured information about attractions including opening hours, fees, and visit duration
+2. **Flight Search Assistant** (`agents/flight.py`)
+   - Searches flight options and summarizes pricing, schedules, durations, stops, and booking guidance.
+   - Tools: `get_google_flights` (`tools/google_flight.py`), powered by `fast-flights` with city-to-IATA airport code resolution and date normalization.
 
-2. **Hotel Search Agent**
-   - Primary role: Accommodation research and recommendations
-   - Focuses on finding the perfect stay based on:
-     - Location preferences
-     - Budget constraints
-     - Required amenities
-     - Room types
-     - Property features
+3. **Hotel Search Assistant** (`agents/hotel.py`)
+   - Recommends accommodations matched to destination, dates, guest count, rooms, and preferences.
+   - Tools: `kayak_hotel_url_generator` (`tools/kayak_hotel.py`) and `scrape_website` (`tools/scrape.py`).
+   - Note: `scrape_website` uses Firecrawl when `FIRECRAWL_API_KEY` is set and otherwise falls back to a basic HTTP `requests.get`, which typically cannot render dynamic JS listings on Kayak.
 
-3. **Dining Agent**
-   - Primary role: Restaurant and culinary experience recommendations
-   - Considers:
-     - Cuisine types
-     - Price ranges
-     - Dietary restrictions
-     - Ambiance and atmosphere
-     - Location and accessibility
-     - Special dining experiences
+4. **Culinary Guide** (`agents/food.py`)
+   - Recommends restaurants, food markets, local specialties, dietary notes, and dining tips.
+   - Tools: Optional `ExaTools()` when `EXA_API_KEY` is configured.
 
-4. **Budget Agent**
-   - Primary role: Financial planning and cost optimization
-   - Responsibilities:
-     - Trip cost breakdown
-     - Budget allocation
-     - Cost-saving recommendations
-     - Currency considerations
-     - Emergency fund planning
+5. **Itinerary Specialist** (`agents/itinerary.py`)
+   - Receives the combined research from the previous four agents and builds a day-by-day schedule broken into morning, afternoon, and evening blocks.
+   - Tools: Optional `ExaTools(num_results=8)` (`EXA_API_KEY`) and optional `FirecrawlTools(formats=["markdown"])` (`FIRECRAWL_API_KEY`).
 
-5. **Flight Search Agent**
-   - Primary role: Air travel planning and optimization
-   - Handles:
-     - Flight route research
-     - Airline comparisons
-     - Schedule optimization
-     - Connection planning
-     - Airport transfer coordination
+6. **Budget Optimizer** (`agents/budget.py`)
+   - Analyzes estimated trip costs against the user's budget and currency, suggesting cost-saving adjustments.
+   - Tools: None (LLM reasoning only).
 
-6. **Itinerary Specialist**
-   - Primary role: Creates detailed day-by-day travel schedules
-   - Expertise:
-     - Hour-by-hour activity planning
-     - Optimized timing for attractions
-     - Transportation scheduling
-     - Realistic travel times
-     - Buffer time management
-     - Weather-adaptive scheduling
-     - Traveler-specific pacing
+## Structured Output & Fallback Enrichment
 
-## Team Coordination
+After the 6 agents finish:
+1. `agents/structured_output.py` (`convert_to_model`) prompts the configured LLM to convert the combined Markdown into the `TravelPlanTeamResponse` Pydantic schema (`models/travel_plan.py`).
+2. `utils/parser_utils.py` (`build_fallback_itinerary`) parses Markdown tables and headings from the individual agent responses. Any section missing or empty in the LLM-generated JSON (such as `flights`, `hotels`, `day_by_day_plan`, `restaurants`, `attractions`, `tips`, `budget_insights`) is populated from this deterministic fallback parser.
+3. Both the structured JSON (`itinerary`) and the raw per-agent Markdown responses are stored together in `trip_plan_output`.
 
-The team works together through a sophisticated coordination system that:
-1. Analyzes user preferences and requirements
-2. Delegates tasks to specialized agents
-3. Combines individual agent outputs into a cohesive travel plan
-4. Ensures all aspects of the trip are properly synchronized
-5. Maintains budget alignment across all decisions
+## LLM Configuration
 
-## Tools and Technologies
+All agents share the model created in `config/llm.py`, selected via `LLM_PROVIDER`:
+- `gemini` (Google Gemini)
+- `openrouter` (OpenRouter)
+- `openai` (OpenAI)
+- `ollama` (local Ollama)
+- `local` (local OpenAI-compatible endpoint such as LM Studio or vLLM)
 
-The agents utilize various tools including:
-- **ReasoningTools**: For logical decision-making and plan optimization
-- **ExaTools**: For deep web research and information gathering
-- **FirecrawlTools**: For real-time data and current information
+## Unused / Legacy Modules
 
-## Output Format
-
-The team produces detailed travel itineraries that include:
-- Executive summary of the trip
-- Comprehensive travel logistics
-- Day-by-day itineraries
-- Detailed accommodation information
-- Curated experiences and activities
-- Complete budget breakdown
-
-## Best Practices
-
-The agent system follows these key principles:
-1. Thorough analysis of user preferences
-2. Detailed research using multiple data sources
-3. Practical and implementable recommendations
-4. Backup options and contingency plans
-5. Clear communication and structured output
-6. Budget consciousness across all decisions
-
-## Integration
-
-This agent architecture is designed to work seamlessly with the Tripify AI backend, providing a robust foundation for creating personalized travel experiences that feel both magical and practical.
+- `agents/team.py` — defines `trip_planning_team` (`mode="coordinate"` with `ReasoningTools`), imported in `plan_service.py` but not currently invoked during plan generation.
+- `tools/kayak_flight.py` — defines `kayak_flight_url_generator`, currently commented out in `agents/flight.py`.

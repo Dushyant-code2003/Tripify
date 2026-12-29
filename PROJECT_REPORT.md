@@ -1,58 +1,58 @@
-# ✈️ Tripify AI (Tripify) - Complete Project & System Report
+# ✈️ Tripify — Project & System Report
 
 ## 1. Problem Statement
-Planning a modern multi-destination trip is time-consuming and fragmented. Travelers must manually compare airline prices, research local hotels, find authentic food spots, sequence activities geographically, and track their budget across multiple apps.
-
-**Tripify AI** solves this problem by using an autonomous **Multi-Agent AI Architecture** where 6 specialized AI agents collaborate sequentially to research, price, schedule, and optimize a personalized travel plan in under a minute.
+Planning a multi-day trip is fragmented across flight sites, hotel listings, restaurant guides, and spreadsheets. **Tripify** addresses this by running a sequential **multi-agent AI pipeline** that researches attractions, flights, accommodations, dining, daily pacing, and budget optimization from a single form submission.
 
 ---
 
 ## 2. Tech Stack & Infrastructure
 
-- **Frontend Framework:** Next.js 15 (React 19, TypeScript, Tailwind CSS, Lucide icons, Framer Motion)
-- **Backend Orchestrator:** FastAPI (Python 3.10+, Agno Multi-Agent Framework, Pydantic v2)
-- **Database & ORM:** PostgreSQL (Tripify database on localhost:5432), Prisma ORM
-- **LLM Engine:** Google Gemini (gemini-3.5-flash-lite primary, gemini-3.7-flash fallback)
-- **Flight Data API:** fast-flights (Google Flights scraper)
-- **Hotel & Web Tools:** Kayak URL generator, location matching algorithms
+- **Frontend:** Next.js `15.3.3` (React `19`, TypeScript, Tailwind CSS `4`, Radix UI, Lucide React, React Hook Form, Zod, `react-markdown`, `remark-gfm`, `remark-breaks`, `pnpm`)
+- **Authentication:** Better Auth (email/password) protecting `/plan` via Next.js middleware
+- **Backend:** FastAPI (Python `3.10+`, Agno `>=2.3.24`, Pydantic v2, async SQLAlchemy + `asyncpg`, Loguru)
+- **Database & ORM:** PostgreSQL shared by Prisma ORM (frontend) and SQLAlchemy/`asyncpg` (backend)
+- **LLM Engine (`backend/config/llm.py`):** Configurable via `LLM_PROVIDER` — supports Google Gemini, OpenRouter, OpenAI, Ollama, and local OpenAI-compatible endpoints
+- **Flight Data:** `fast-flights` (Google Flights scraper) with city-to-IATA resolution and date normalization (`backend/tools/google_flight.py`)
+- **Hotel & Web Tools:** Kayak search URL generator (`backend/tools/kayak_hotel.py`), `scrape_website` (optional Firecrawl API or HTTP fallback), and optional `ExaTools` / `FirecrawlTools` when API keys are supplied
 
 ---
 
 ## 3. Database Schema Overview
-The database operates on PostgreSQL with the following core entities:
-1. User, Account, Session: User authentication and authorization.
-2. TripPlan: Master record storing travel dates, group size, origin, destination, budget, preferences, and serialized output.
-3. TripPlanStatus: Real-time tracking of generation status (pending, processing, completed, failed) and the current step label.
-4. TripPlanOutput: Stored structured itinerary JSON and rendered markdown content.
-5. PlanTasks: Task queue monitoring for asynchronous agent background jobs.
+Defined in `client/prisma/schema.prisma`:
+1. `User`, `Session`, `Account`, `Verification`, `Jwks` — Better Auth tables.
+2. `TripPlan` — Stores traveler name, origin, destination, dates, duration, group details, budget/currency, style, vibes, priorities, pace, and notes.
+3. `TripPlanStatus` — Tracks `status` (`pending`, `processing`, `completed`, `failed`), `currentStep`, `error`, and timestamps.
+4. `TripPlanOutput` — Stores serialized JSON containing the structured `itinerary` plus raw per-agent Markdown responses.
+5. `plan_tasks` — Background job queue table (`queued`, `in_progress`, `success`, `error`) managed by FastAPI.
 
 ---
 
-## 4. Multi-Agent Workflow
-1. Destination Agent: Researches top attractions, cultural sights, timing, and entry fees.
-2. Flight Search Assistant: Fetches live airfare and flight duration with Google Flights.
-3. Hotel Search Assistant: Scrapes neighborhood hotel listings and nightly price ranges.
-4. Culinary Guide: Identifies top regional restaurants and food experiences.
-5. Itinerary Specialist: Builds balanced morning, afternoon, and evening daily schedules.
-6. Budget Optimizer: Calculates total estimated expenditure against user budget limit.
-7. Structured Formatter: Serializes all agent outputs into validated JSON and Markdown tabs.
+## 4. Multi-Agent Workflow (`backend/services/plan_service.py`)
+1. **Destination Explorer** — Researches popular attractions, neighborhoods, activities, and visitor tips.
+2. **Flight Search Assistant** — Calls `get_google_flights` (`fast-flights`) and summarizes flight options.
+3. **Hotel Search Assistant** — Generates Kayak URLs, attempts `scrape_website`, and recommends accommodations.
+4. **Culinary Guide** — Recommends restaurants, food markets, and local specialties.
+5. **Itinerary Specialist** — Produces a structured day-by-day morning/afternoon/evening schedule.
+6. **Budget Optimizer** — Calculates estimated costs against the user's budget limit and suggests savings.
+7. **Structured Formatter & Fallback Parser** — Runs `convert_to_model` (`agents/structured_output.py`) to produce `TravelPlanTeamResponse` JSON, then enriches any missing fields using `utils/parser_utils.py`.
 
 ---
 
-## 5. How to Run & Verify
+## 5. Presentation Layer
 
-1. Backend: running on http://127.0.0.1:8000
-2. Frontend: running on http://localhost:3000
-3. PostgreSQL: running on localhost:5432
-
+- **Storytelling Mode (`client/components/story-telling-view.tsx`)** — Hero summary banner, sticky chapter navigation ribbon (*The Departure*, *Day-by-Day Chapters*, *Stays*, *Flavors*, *Landmarks*, etc.), Morning/Afternoon/Evening story cards, interactive completion checkboxes, and link sharing.
+- **Classic Dashboard (`client/app/plan/[id]/page.tsx`)** — Tabbed view for Itinerary, Destination Guide, Hotels, Flights, Dining, and Budget, with Markdown fallback rendering when structured arrays are empty.
 
 ---
 
-## 7. Storytelling UI & Presentation Layer
+## 6. Local Runtime Endpoints
+- **Frontend:** `http://localhost:3000`
+- **Backend:** `http://127.0.0.1:8000` (health check: `/api/health`)
+- **Database:** PostgreSQL configured via `DATABASE_URL` in both `client/.env.local` and `backend/.env`
 
-A dedicated **Storytelling Mode** (StoryTellingView) was created to elevate travel plans into an engaging, responsive narrative:
-- **Story Hero Banner:** Vibrant gradient hero with destination headline, origin-destination vector, travel party badges, target budget, and instant share action.
-- **Sticky Chapter Navigation Ribbon:** Quick jumps across *The Departure (Flights)*, *Day-by-Day Story Chapters*, *Stays (Hotels)*, *Flavors (Dining)*, *Landmarks (Attractions)*, *Budget & Travel Wisdom*, and *Full Chronicle*.
-- **Time-of-Day Ambient Story Cards:** Morning Awakening (sunrise gradient), Midday Expeditions (sunburst), and Twilight Feasts (sunset gradient) with interactive 'Mark as Explored' checkboxes.
-- **Dual Presentation Modes:** Seamless toggle between **📖 Storytelling Mode** (cinematic visual flow) and **📊 Classic Dashboard** (tabbed data grid).
-- **Attribution Cleanup:** Removed external author mentions throughout project footer and docs.
+---
+
+## 7. Known Gaps & Deployment Notes
+- `backend/Dockerfile` currently references older paths (`server:app`, `routers/`) rather than `api.app:app` and `router/`.
+- `POST /api/plan/submit` stores `userId: null`, and `GET /api/plans` lists all stored plans without per-user filtering.
+- Without `FIRECRAWL_API_KEY`, scraping JS-rendered Kayak pages falls back to basic HTTP requests, so hotel results rely on agent synthesis and generated Kayak links.
