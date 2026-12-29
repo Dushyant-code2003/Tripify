@@ -4,7 +4,9 @@
 
 Tripify is a full-stack multi-agent travel planning web application. Describe your destination, dates, group size, budget, and travel preferences through a multi-step form—six specialized AI agents run sequentially in the backend to research attractions, flights, hotels, dining, a day-by-day schedule, and budget optimization, then present the result in both an interactive **Storytelling Mode** and a tabbed **Classic Dashboard**.
 
-> **Built by:** [Dushyant Patidar](https://github.com/Dushyant-code2003)
+> **Built by:** [Dushyant Patidar](https://github.com/Dushyant-code2003)  
+> **Live App:** [tripify-chi.vercel.app](https://tripify-chi.vercel.app)  
+> **Backend API Health:** [tripify-backend-zdae.onrender.com/api/health](https://tripify-backend-zdae.onrender.com/api/health)
 
 ---
 
