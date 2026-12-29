@@ -40,6 +40,7 @@ import { useParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
+import { sanitizeAgentMarkdown, formatDayDate } from "@/lib/format-travel";
 import StoryTellingView from "@/components/story-telling-view";
 import { Button } from "@/components/ui/button";
 
@@ -916,17 +917,18 @@ export default function TripDetailsPage() {
                               </span>
                               <span>Day {dayPlan.day}</span>
                             </CardTitle>
-                            {dayPlan.date && (
+                            {formatDayDate(dayPlan.date, {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                            }) && (
                               <Badge variant="outline" className="ml-auto">
                                 <CalendarDays className="mr-1 h-3 w-3" />
-                                {new Date(dayPlan.date).toLocaleDateString(
-                                  undefined,
-                                  {
-                                    year: "numeric",
-                                    month: "long",
-                                    day: "numeric",
-                                  }
-                                )}
+                                {formatDayDate(dayPlan.date, {
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "numeric",
+                                })}
                               </Badge>
                             )}
                           </div>
@@ -937,37 +939,45 @@ export default function TripDetailsPage() {
                               <Sun className="h-5 w-5 mr-2 text-yellow-500" />
                               <h3 className="font-medium">Morning</h3>
                             </div>
-                            <p className="text-muted-foreground whitespace-pre-line">
-                              {dayPlan.morning}
-                            </p>
+                            <div className="prose prose-sm max-w-none dark:prose-invert text-muted-foreground">
+                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                                {sanitizeAgentMarkdown(dayPlan.morning)}
+                              </ReactMarkdown>
+                            </div>
                           </div>
                           <div className="bg-muted/30 p-4 rounded-lg border border-border">
                             <div className="flex items-center mb-3">
                               <Sun className="h-5 w-5 mr-2 text-orange-500" />
                               <h3 className="font-medium">Afternoon</h3>
                             </div>
-                            <p className="text-muted-foreground whitespace-pre-line">
-                              {dayPlan.afternoon}
-                            </p>
+                            <div className="prose prose-sm max-w-none dark:prose-invert text-muted-foreground">
+                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                                {sanitizeAgentMarkdown(dayPlan.afternoon)}
+                              </ReactMarkdown>
+                            </div>
                           </div>
                           <div className="bg-muted/30 p-4 rounded-lg border border-border">
                             <div className="flex items-center mb-3">
                               <Moon className="h-5 w-5 mr-2 text-indigo-500" />
                               <h3 className="font-medium">Evening</h3>
                             </div>
-                            <p className="text-muted-foreground whitespace-pre-line">
-                              {dayPlan.evening}
-                            </p>
+                            <div className="prose prose-sm max-w-none dark:prose-invert text-muted-foreground">
+                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                                {sanitizeAgentMarkdown(dayPlan.evening)}
+                              </ReactMarkdown>
+                            </div>
                           </div>
                         </CardContent>
                         {dayPlan.notes && (
                           <div className="px-6 py-3 bg-muted/10">
                             <div className="flex items-start">
                               <Paperclip className="h-5 w-5 mr-2 mt-0.5 text-primary flex-shrink-0" />
-                              <p className="text-sm text-muted-foreground">
-                                <span className="font-medium">Note:</span>{" "}
-                                {dayPlan.notes}
-                              </p>
+                              <div className="text-sm text-muted-foreground prose prose-sm max-w-none dark:prose-invert">
+                                <span className="font-medium text-foreground">Note:</span>{" "}
+                                <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                                  {sanitizeAgentMarkdown(dayPlan.notes)}
+                                </ReactMarkdown>
+                              </div>
                             </div>
                           </div>
                         )}
@@ -984,7 +994,7 @@ export default function TripDetailsPage() {
                       <CardContent className="pt-6">
                         <div className="prose prose-sm max-w-none dark:prose-invert">
                           <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                            {trip.itinerary_agent_response}
+                            {sanitizeAgentMarkdown(trip.itinerary_agent_response)}
                           </ReactMarkdown>
                         </div>
                       </CardContent>
@@ -1072,7 +1082,7 @@ export default function TripDetailsPage() {
                 <CardContent className="pt-6">
                   <div className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg">
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                      {trip.destination_agent_response}
+                      {sanitizeAgentMarkdown(trip.destination_agent_response)}
                     </ReactMarkdown>
                   </div>
                 </CardContent>
@@ -1212,7 +1222,7 @@ export default function TripDetailsPage() {
                 <CardContent className="pt-6">
                   <div className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg">
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                      {trip.hotel_agent_response}
+                      {sanitizeAgentMarkdown(trip.hotel_agent_response)}
                     </ReactMarkdown>
                   </div>
                 </CardContent>
@@ -1356,7 +1366,7 @@ export default function TripDetailsPage() {
                 <CardContent className="pt-6">
                   <div className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg">
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                      {trip.flight_agent_response}
+                      {sanitizeAgentMarkdown(trip.flight_agent_response)}
                     </ReactMarkdown>
                   </div>
                 </CardContent>
@@ -1401,7 +1411,7 @@ export default function TripDetailsPage() {
                         <ReactMarkdown
                           remarkPlugins={[remarkGfm, remarkBreaks]}
                         >
-                          {trip.restaurant_agent_response}
+                          {sanitizeAgentMarkdown(trip.restaurant_agent_response)}
                         </ReactMarkdown>
                       </div>
                     </CardContent>
@@ -1492,7 +1502,7 @@ export default function TripDetailsPage() {
                 <CardContent className="pt-6">
                   <div className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg">
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                      {trip.budget_agent_response}
+                      {sanitizeAgentMarkdown(trip.budget_agent_response)}
                     </ReactMarkdown>
                   </div>
                 </CardContent>

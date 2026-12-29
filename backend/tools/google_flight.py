@@ -35,11 +35,14 @@ def resolve_airport_code(location: str, default: str = "DEL") -> str:
     if not location:
         return default
     cleaned = location.strip().lower()
-    if len(cleaned) == 3 and cleaned.isalpha():
-        return cleaned.upper()
+    # Check known city/country map first (e.g. "goa" is 3 letters, not IATA code "GOA")
+    if cleaned in AIRPORT_CODES:
+        return AIRPORT_CODES[cleaned]
     for name, code in AIRPORT_CODES.items():
         if name in cleaned or cleaned in name:
             return code
+    if len(cleaned) == 3 and cleaned.isalpha():
+        return cleaned.upper()
     return default
 
 def normalize_date_for_flights(date_str: str) -> str:

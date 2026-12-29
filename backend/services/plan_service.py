@@ -129,17 +129,33 @@ def travel_request_to_markdown(data: TravelPlanRequest) -> str:
 
 
 import os
+import re
 import asyncio
+
+def clean_agent_output(text: str) -> str:
+    """Strip leaked Python tool-output prefixes or bare URLs glued to headings."""
+    if not text:
+        return ""
+    cleaned = text.strip()
+    while re.match(r"^\[\s*\{[\s\S]*?\}\s*\]", cleaned):
+        nxt = re.sub(r"^\[\s*\{[\s\S]*?\}\s*\]\s*", "", cleaned, count=1)
+        if nxt == cleaned:
+            break
+        cleaned = nxt
+    cleaned = re.sub(r"^(?:https?://[^\s*#]+)+(?=\*\*|#|[A-Z])", "", cleaned, flags=re.IGNORECASE).lstrip()
+    cleaned = re.sub(r"<br\s*/?>", " • ", cleaned, flags=re.IGNORECASE)
+    return cleaned
+
 
 def extract_content(agent_response) -> str:
     """Safely extract generated text from an Agno agent response."""
     if hasattr(agent_response, "content") and agent_response.content:
-        return str(agent_response.content)
+        return clean_agent_output(str(agent_response.content))
     if hasattr(agent_response, "messages") and agent_response.messages:
         for m in reversed(agent_response.messages):
             if getattr(m, "role", "") == "assistant" and getattr(m, "content", ""):
-                return str(m.content)
-    return str(agent_response)
+                return clean_agent_output(str(m.content))
+    return clean_agent_output(str(agent_response))
 
 
 async def safe_agent_run(

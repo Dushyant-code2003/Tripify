@@ -31,6 +31,7 @@ import {
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
+import { sanitizeAgentMarkdown, formatDayDate } from "@/lib/format-travel";
 
 interface DayPlan {
   day: number;
@@ -440,7 +441,7 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
               <Card className="overflow-hidden border border-border/80 bg-card/70 backdrop-blur-sm p-6 shadow-sm">
                 <div className="prose prose-sm max-w-none dark:prose-invert">
                   <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                    {trip.flight_agent_response}
+                    {sanitizeAgentMarkdown(trip.flight_agent_response)}
                   </ReactMarkdown>
                 </div>
               </Card>
@@ -471,15 +472,10 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
                   </div>
                 </div>
 
-                {dayPlan.date && (
+                {formatDayDate(dayPlan.date) && (
                   <Badge variant="outline" className="self-start sm:self-center px-3 py-1.5 rounded-xl text-xs font-semibold border-border bg-background/80">
                     <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-primary" />
-                    {new Date(dayPlan.date).toLocaleDateString(undefined, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {formatDayDate(dayPlan.date)}
                   </Badge>
                 )}
               </div>
@@ -514,9 +510,11 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
                       />
                     </Button>
                   </div>
-                  <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-                    {dayPlan.morning}
-                  </p>
+                  <div className="prose prose-sm max-w-none dark:prose-invert text-muted-foreground leading-relaxed">
+                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                      {sanitizeAgentMarkdown(dayPlan.morning)}
+                    </ReactMarkdown>
+                  </div>
                 </div>
 
                 {/* ☀️ AFTERNOON CARD */}
@@ -547,9 +545,11 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
                       />
                     </Button>
                   </div>
-                  <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-                    {dayPlan.afternoon}
-                  </p>
+                  <div className="prose prose-sm max-w-none dark:prose-invert text-muted-foreground leading-relaxed">
+                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                      {sanitizeAgentMarkdown(dayPlan.afternoon)}
+                    </ReactMarkdown>
+                  </div>
                 </div>
 
                 {/* 🌙 EVENING CARD */}
@@ -580,9 +580,11 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
                       />
                     </Button>
                   </div>
-                  <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-                    {dayPlan.evening}
-                  </p>
+                  <div className="prose prose-sm max-w-none dark:prose-invert text-muted-foreground leading-relaxed">
+                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                      {sanitizeAgentMarkdown(dayPlan.evening)}
+                    </ReactMarkdown>
+                  </div>
                 </div>
               </div>
 
@@ -590,9 +592,11 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
               {dayPlan.notes && (
                 <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 flex items-start gap-3">
                   <Lightbulb className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                  <div className="text-xs sm:text-sm text-muted-foreground">
+                  <div className="text-xs sm:text-sm text-muted-foreground prose prose-sm max-w-none dark:prose-invert">
                     <strong className="text-foreground font-semibold">Insider Tip for Day {dayPlan.day}: </strong>
-                    {dayPlan.notes}
+                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                      {sanitizeAgentMarkdown(dayPlan.notes)}
+                    </ReactMarkdown>
                   </div>
                 </div>
               )}
@@ -689,7 +693,7 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
               <Card className="overflow-hidden border border-border/80 bg-card/70 backdrop-blur-sm p-6 shadow-sm">
                 <div className="prose prose-sm max-w-none dark:prose-invert">
                   <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                    {trip.hotel_agent_response}
+                    {sanitizeAgentMarkdown(trip.hotel_agent_response)}
                   </ReactMarkdown>
                 </div>
               </Card>
@@ -760,7 +764,7 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
                 <CardContent>
                   <div className="prose prose-sm max-w-none dark:prose-invert">
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                      {trip.restaurant_agent_response}
+                      {sanitizeAgentMarkdown(trip.restaurant_agent_response)}
                     </ReactMarkdown>
                   </div>
                 </CardContent>
@@ -811,7 +815,7 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
                 <CardContent>
                   <div className="prose prose-sm max-w-none dark:prose-invert">
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                      {trip.destination_agent_response}
+                      {sanitizeAgentMarkdown(trip.destination_agent_response)}
                     </ReactMarkdown>
                   </div>
                 </CardContent>
@@ -874,7 +878,7 @@ export default function StoryTellingView({ trip }: { trip: StoryTripProps }) {
                 <CardContent>
                   <div className="prose prose-sm max-w-none dark:prose-invert">
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
-                      {trip.budget_agent_response}
+                      {sanitizeAgentMarkdown(trip.budget_agent_response)}
                     </ReactMarkdown>
                   </div>
                 </CardContent>

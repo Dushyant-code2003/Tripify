@@ -184,59 +184,95 @@ def parse_hotels_from_markdown(hotel_text: str) -> List[Dict[str, Any]]:
 
 def parse_days_from_markdown(itinerary_text: str) -> List[Dict[str, Any]]:
     days = []
-    day_matches = list(re.finditer(r"(?:##\s*Day\s*(\d+)|\bDay\s*(\d+)\s*[:\-])", itinerary_text, re.IGNORECASE))
-    
+    # Normalize narrow no-break spaces and <br> tags safely
+    normalized = itinerary_text.replace("\u202f", " ").replace("\xa0", " ")
+    # Stop before top-level Practical Notes / Final Tips / Summary sections
+    normalized = re.split(
+        r"\n#{1,3}\s*(?:[\U00010000-\U0010ffff\u2600-\u27bf]\s*)?(?:Practical\s+Notes|Final\s+Tips|Additional\s+Tips|General\s+Tips|Packing|Safety|Summary)\b",
+        normalized,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
+
+    day_matches = list(re.finditer(r"(?:^|\n)#{2,3}\s*(?:[^\w\n]{0,6}\s*)?Day\s*(\d+)\b[^\n]*", normalized, re.IGNORECASE))
+    if not day_matches:
+        day_matches = list(re.finditer(r"\bDay\s*(\d+)\s*[:\-–—]", normalized, re.IGNORECASE))
     if not day_matches:
         return days
-        
+
     for idx, match in enumerate(day_matches):
-        day_num = int(match.group(1) or match.group(2) or (idx + 1))
+        day_num = int(match.group(1) or (idx + 1))
+        header_line = match.group(0).strip()
         start_pos = match.end()
-        end_pos = day_matches[idx + 1].start() if idx + 1 < len(day_matches) else len(itinerary_text)
-        block = itinerary_text[start_pos:end_pos].strip()
-        
+        end_pos = day_matches[idx + 1].start() if idx + 1 < len(day_matches) else len(normalized)
+        block = normalized[start_pos:end_pos].strip()
+        # Strip trailing horizontal rules or orphan section headers
+        block = re.sub(r"(\n\s*---\s*|\n\s*#{1,3}\s*[^\n]*$)+$", "", block).strip()
+
+        # Only extract real full dates (YYYY-MM-DD, Feb 12, 2027, or 12 Feb 2027)
+        date_str = ""
+        date_m = re.search(
+            r"(\d{4}-\d{2}-\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*,?\s+\d{4})",
+            header_line,
+            re.IGNORECASE,
+        )
+        if date_m:
+            date_str = date_m.group(1).strip()
+
         morning = ""
         afternoon = ""
         evening = ""
         notes = ""
-        
-        first_line = block.splitlines()[0] if block.splitlines() else ""
-        date_str = ""
-        date_m = re.search(r"(\w+\s+\d{1,2}(?:,\s*\d{4})?|\d{4}-\d{2}-\d{2})", first_line)
-        if date_m:
-            date_str = date_m.group(1)
-            
-        m_match = re.search(r"\*\*(?:Morning|Morning/Afternoon)\*\*([\s\S]*?)(?=\*\*(?:Afternoon|Evening|Practical|Notes)\*\*|$)", block, re.IGNORECASE)
-        if m_match:
-            morning = m_match.group(1).strip()
-            
-        a_match = re.search(r"\*\*Afternoon\*\*([\s\S]*?)(?=\*\*(?:Evening|Practical|Notes)\*\*|$)", block, re.IGNORECASE)
-        if a_match:
-            afternoon = a_match.group(1).strip()
-            
-        e_match = re.search(r"\*\*Evening\*\*([\s\S]*?)(?=\*\*(?:Practical|Notes)\*\*|$)", block, re.IGNORECASE)
-        if e_match:
-            evening = e_match.group(1).strip()
-            
-        n_match = re.search(r"\*\*(?:Practical Notes|Notes|Tips)\*\*([\s\S]*?$)", block, re.IGNORECASE)
-        if n_match:
-            notes = n_match.group(1).strip()
-            
+
+        # Support both ### Morning / ## Morning and **Morning** headings
+        def match_section(label_regex: str) -> str:
+            pat = (
+                rf"(?:^|\n)(?:#{{2,4}}\s*|\*\*)(?:[^\w\n*]{{0,4}}\s*)?{label_regex}"
+                rf"(?:/[^\n*]*)?\**\s*:?\s*([\s\S]*?)"
+                rf"(?=(?:\n(?:#{{2,4}}\s*|\*\*)(?:[^\w\n*]{{0,4}}\s*)?(?:Morning|Afternoon|Evening|Night|Practical|Notes|Tips)\b)|\Z)"
+            )
+            found = re.search(pat, block, re.IGNORECASE)
+            return found.group(1).strip() if found else ""
+
+        morning = match_section("Morning")
+        afternoon = match_section("Afternoon")
+        evening = match_section("(?:Evening|Night)")
+        notes = match_section("(?:Practical Notes|Notes|Insider Tip|Tips)")
+
+        # If content is a Markdown table or bullet list without Morning/Afternoon/Evening headings,
+        # split cleanly on WHOLE lines / table rows (never mid-word!)
         if not morning and not afternoon and not evening:
-            chunk = len(block) // 3
-            morning = block[:chunk].strip()
-            afternoon = block[chunk: 2*chunk].strip()
-            evening = block[2*chunk:].strip()
-            
+            clean_lines = [l.strip() for l in block.splitlines() if l.strip() and not l.strip().startswith("---")]
+            # Convert table rows into clean readable bullets
+            bullets = []
+            for l in clean_lines:
+                if l.startswith("|") and l.endswith("|"):
+                    cells = [clean_cell(c.replace("<br>", " • ").replace("<br/>", " • ")) for c in l.strip("|").split("|")]
+                    if any(set(c.replace(":", "").replace("-", "").strip()) == set() for c in cells) or any(h in cells[0].lower() for h in ["time", "slot", "period"]):
+                        continue
+                    bullets.append(" — ".join(c for c in cells if c))
+                else:
+                    bullets.append(l.replace("<br>", "\n").replace("<br/>", "\n"))
+            if bullets:
+                n = len(bullets)
+                t1 = max(1, (n + 2) // 3)
+                t2 = max(t1, (2 * n + 2) // 3)
+                morning = "\n\n".join(bullets[:t1])
+                afternoon = "\n\n".join(bullets[t1:t2])
+                evening = "\n\n".join(bullets[t2:])
+
+        def tidy(s: str) -> str:
+            return re.sub(r"<br\s*/?>", " • ", s, flags=re.IGNORECASE).strip()
+
         days.append({
             "day": day_num,
             "date": date_str,
-            "morning": morning or "Explore local landmarks and scenic sights.",
-            "afternoon": afternoon or "Cultural activities, relaxation, and local cuisine.",
-            "evening": evening or "Dinner, sunset views, and evening ambiance.",
-            "notes": notes or "Wear comfortable walking shoes and keep travel cards handy."
+            "morning": tidy(morning) or "Explore local landmarks and scenic sights.",
+            "afternoon": tidy(afternoon) or "Cultural activities, relaxation, and local cuisine.",
+            "evening": tidy(evening) or "Dinner, sunset views, and evening ambiance.",
+            "notes": tidy(notes) or "Wear comfortable walking shoes and keep bookings handy.",
         })
-        
+
     return days
 
 def parse_restaurants_from_markdown(restaurant_text: str) -> List[Dict[str, Any]]:
@@ -331,17 +367,17 @@ def build_fallback_itinerary(
     attractions = parse_attractions_from_markdown(destination_text)
     
     tips = [
-        "Carry local transit IC cards (such as Suica/Pasmo) for effortless subway and bus commutes.",
-        "Early morning visits (7:30 - 9:00 AM) are ideal for popular shrines and viewpoints with zero queues.",
-        "Reserve dining spots 1-2 days ahead during peak dinner hours.",
-        "Keep digital and offline copies of booking vouchers and identification.",
-        "Check local weather forecasts daily and carry a compact umbrella.",
+        "Keep digital and offline copies of flight tickets, hotel vouchers, and ID proofs.",
+        "Visit popular landmarks early in the morning or late afternoon to avoid peak crowds.",
+        "Use local transit apps, passes, or pre-booked airport transfers for smoother commutes.",
+        "Reserve popular restaurants a day or two ahead during weekends and dinner peaks.",
+        "Check the local weather forecast daily and pack accordingly.",
     ]
-    
+
     budget_insights = [
-        "Budget-friendly transit: utilize local multi-day tourist subway passes or IC cards.",
-        "Dining flexibility: lunch course menus offer premier culinary quality at 40-50% off dinner prices.",
-        "Accommodation savings: mid-range boutique hotels in central hubs minimize daily commute fares.",
+        "Book intercity transit and stays early to lock in better rates during peak dates.",
+        "Mix signature dining spots with local cafes and lunch menus to balance food spend.",
+        "Stay in a well-connected central neighborhood to cut down daily cab/commute costs.",
     ]
     
     return {
