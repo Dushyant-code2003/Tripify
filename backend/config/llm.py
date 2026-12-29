@@ -41,9 +41,10 @@ def get_configured_models():
     elif provider == "openrouter":
         from agno.models.openrouter import OpenRouter
         model_id = os.getenv("OPENROUTER_MODEL_ID", "google/gemini-2.0-flash-001")
-        primary_model = OpenRouter(id=model_id, temperature=0.3, max_tokens=8096)
-        secondary_model = OpenRouter(id=os.getenv("OPENROUTER_SECONDARY_MODEL_ID", "openai/gpt-4o"), temperature=0.1)
-        model_zero = OpenRouter(id=model_id, temperature=0.1, max_tokens=8096)
+        max_tokens = int(os.getenv("OPENROUTER_MAX_TOKENS", "2500"))
+        primary_model = OpenRouter(id=model_id, temperature=0.3, max_tokens=max_tokens)
+        secondary_model = OpenRouter(id=os.getenv("OPENROUTER_SECONDARY_MODEL_ID", "openai/gpt-4o"), temperature=0.1, max_tokens=max_tokens)
+        model_zero = OpenRouter(id=model_id, temperature=0.1, max_tokens=max_tokens)
         return primary_model, secondary_model, model_zero
 
     elif provider == "openai":

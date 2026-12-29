@@ -116,8 +116,8 @@ dining_agent = Agent(
       Use emojis and clear formatting for better readability.
     """,
     markdown=True,
-    debug_mode=True,
-    retries=3,
+    debug_mode=False,
+    retries=2,
     delay_between_retries=2,
     exponential_backoff=True,
 )

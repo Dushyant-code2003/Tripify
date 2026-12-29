@@ -74,8 +74,8 @@ hotel_search_agent = Agent(
       - url (str): The url of the hotel
     """,
     markdown=True,
-    debug_mode=True,
-    retries=3,
+    debug_mode=False,
+    retries=2,
     delay_between_retries=2,
     exponential_backoff=True,
 )

@@ -1,3 +1,4 @@
+import asyncio
 from typing import TypeVar, Type, Any
 from pydantic import BaseModel
 from agno.agent import Agent
@@ -55,7 +56,7 @@ async def convert_to_model(input_text: str, target_model: Type[T]) -> str:
     """
 
     logger.info(
-        f"Converting input text to model: {target_model.__name__} : {input_text}"
+        f"Converting input text to model: {target_model.__name__} ({len(input_text)} chars)"
     )
 
     structured_output_agent = Agent(
@@ -114,9 +115,9 @@ async def convert_to_model(input_text: str, target_model: Type[T]) -> str:
     {input_text}
     """
 
-    # Get structured response from the agent
+    # Get structured response from the agent with timeout
     try:
-        response = await structured_output_agent.arun(prompt)
+        response = await asyncio.wait_for(structured_output_agent.arun(prompt), timeout=45.0)
         raw_content = getattr(response, "content", "")
         if not raw_content and hasattr(response, "messages") and response.messages:
             raw_content = response.messages[-1].content

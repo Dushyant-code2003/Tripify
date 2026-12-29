@@ -128,6 +128,7 @@ def travel_request_to_markdown(data: TravelPlanRequest) -> str:
     return "\n".join(lines)
 
 
+import os
 import asyncio
 
 def extract_content(agent_response) -> str:
@@ -141,25 +142,35 @@ def extract_content(agent_response) -> str:
     return str(agent_response)
 
 
-async def safe_agent_run(agent, prompt: str, agent_name: str = "Agent", max_retries: int = 3, retry_delay: float = 6.0) -> str:
-    """Run an agent safely with retries on rate limits or transient errors and graceful fallback."""
+async def safe_agent_run(
+    agent,
+    prompt: str,
+    agent_name: str = "Agent",
+    max_retries: int = 2,
+    retry_delay: float = 3.0,
+    timeout_seconds: float = 90.0,
+) -> str:
+    """Run an agent safely with timeout, retries on transient errors, and graceful fallback."""
     for attempt in range(1, max_retries + 1):
         try:
             logger.info(f"Executing {agent_name} (Attempt {attempt}/{max_retries})...")
-            response = await agent.arun(prompt)
+            response = await asyncio.wait_for(agent.arun(prompt), timeout=timeout_seconds)
             content = extract_content(response)
 
             # Validate that output is not an error object string
             if content and not ("<bound method" in content or "Service Unavailable" in content or "RESOURCE_EXHAUSTED" in content):
                 logger.info(f"{agent_name} generated {len(content)} characters of research.")
-                await asyncio.sleep(3.0)  # breathing delay for rate limits
+                await asyncio.sleep(1.0)  # brief breathing delay for rate limits
                 return content
 
             logger.warning(f"{agent_name} returned error or unready response. Retrying in {retry_delay}s...")
+        except asyncio.TimeoutError:
+            logger.warning(f"{agent_name} timed out after {timeout_seconds}s. Retrying in {retry_delay}s...")
         except Exception as e:
             logger.warning(f"{agent_name} encountered error ({e}). Retrying in {retry_delay}s...")
 
-        await asyncio.sleep(retry_delay)
+        if attempt < max_retries:
+            await asyncio.sleep(retry_delay)
 
     return f"Research recommendations for {agent_name} are being prepared."
 
@@ -376,12 +387,16 @@ async def generate_travel_plan(request: TravelPlanAgentRequest) -> str:
             current_step="Adding finishing touches",
         )
 
-        json_response_output = await convert_to_model(
-            last_response_content, TravelPlanTeamResponse
-        )
-        logger.info(f"Converted Structured Response: {json_response_output[:500]}...")
+        json_response_output = "{}"
+        if os.getenv("USE_LLM_STRUCTURED_OUTPUT", "false").lower() == "true":
+            json_response_output = await convert_to_model(
+                last_response_content, TravelPlanTeamResponse
+            )
+            logger.info(f"Converted Structured Response: {json_response_output[:500]}...")
+        else:
+            logger.info("Using fast deterministic Markdown parser for structured output.")
 
-        # Robust check & fallback enrichment from agent research
+        # Robust check & deterministic enrichment from agent research
         try:
             from utils.parser_utils import build_fallback_itinerary
             parsed_data = {}

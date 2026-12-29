@@ -57,8 +57,8 @@ flight_search_agent = Agent(
       - stops (int): The number of stops of the flight
     """,
     markdown=True,
-    debug_mode=True,
-    retries=3,
+    debug_mode=False,
+    retries=2,
     delay_between_retries=2,
     exponential_backoff=True,
 )
